@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { CornerDownRight, Search, Clock3, X } from 'lucide-react'
 import { actOnOrder, type Order, type Action } from './api'
 import { money } from './Summary'
@@ -13,6 +13,7 @@ type Filter = keyof typeof filters
 
 export function Positions({ order, update }: { order: Order; update: (o: Order) => void }) {
   const { items, shipments } = order
+  const [expanded, setExpanded] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function decide(action: Action) {
@@ -80,64 +81,86 @@ export function Positions({ order, update }: { order: Order; update: (o: Order) 
         </thead>
         <tbody>
           {rows.map((item) => (
-            <tr key={item.id}>
-              <td>{item.id}</td>
-              <td>
-                <b>{item.clientName}</b>
-                {item.supplierName ? (
-                  <div className="supplier">
-                    <CornerDownRight size={16} />
-                    {item.supplierName}
-                  </div>
-                ) : (
-                  <small className="waiting">
-                    <Clock3 size={14} />
-                    {item.status === 'pending' ? 'Ожидает подбора' : 'Нет предложения'}
-                  </small>
-                )}
-                {item.supplierCompany && (
-                  <small className="waiting">Поставщик · {item.supplierCompany}</small>
-                )}
-              </td>
-              <td data-label="Количество">
-                {item.quantity} {item.unit}
-              </td>
-              <td data-label="Цена за ед.">{money(item.unitPriceKopecks)}</td>
-              <td data-label="Сумма">
-                <b>{money(item.lineTotalKopecks)}</b>
-              </td>
-              <td data-label="Статус">
-                <div>
-                  <b>
-                    {
+            <Fragment key={item.id}>
+              <tr>
+                <td>{item.id}</td>
+                <td>
+                  <b>{item.clientName}</b>
+                  {item.supplierName ? (
+                    <div className="supplier">
+                      <CornerDownRight size={16} />
+                      {item.supplierName}
+                    </div>
+                  ) : (
+                    <small className="waiting">
+                      <Clock3 size={14} />
+                      {item.status === 'pending' ? 'Ожидает подбора' : 'Нет предложения'}
+                    </small>
+                  )}
+                  {item.supplierCompany && (
+                    <small className="waiting">Поставщик · {item.supplierCompany}</small>
+                  )}
+                </td>
+                <td data-label="Количество">
+                  {item.quantity} {item.unit}
+                </td>
+                <td data-label="Цена за ед.">{money(item.unitPriceKopecks)}</td>
+                <td data-label="Сумма">
+                  <b>{money(item.lineTotalKopecks)}</b>
+                </td>
+                <td data-label="Статус">
+                  <div>
+                    <b>
                       {
-                        matched: 'Подобран',
-                        pending: 'В подборе',
-                        proposed: 'На согласовании',
-                        approved: 'Согласован',
-                        awaiting: 'Ожидаем поставщика',
-                        unavailable: 'Нет предложения',
-                        shipping: 'Готовится к отгрузке',
-                        transit: 'В пути',
-                        delivered: 'Доставлен',
-                      }[item.status]
-                    }
-                  </b>
-                  {item.shipmentId && shipments.find((s) => s.id === item.shipmentId)
-                    ? (() => {
-                        const s = shipments.find((s) => s.id === item.shipmentId)!
-                        return (
-                          <small>
-                            {s.status === 'delivered' ? 'Доставлено' : 'Доставка ожидается'} {s.eta}
-                          </small>
-                        )
-                      })()
-                    : item.shippingEta && <small>{item.shippingEta}</small>}
-                  {(item.shipmentId ||
-                    (order.stage === 'partial' &&
-                      (item.status === 'proposed' || item.status === 'unavailable'))) && (
-                    <details className="position-details">
-                      <summary>Подробнее</summary>
+                        {
+                          matched: 'Подобран',
+                          pending: 'В подборе',
+                          proposed: 'На согласовании',
+                          approved: 'Согласован',
+                          awaiting: 'Ожидаем поставщика',
+                          unavailable: 'Нет предложения',
+                          shipping: 'Готовится к отгрузке',
+                          transit: 'В пути',
+                          delivered: 'Доставлен',
+                        }[item.status]
+                      }
+                    </b>
+                    {item.shipmentId && shipments.find((s) => s.id === item.shipmentId)
+                      ? (() => {
+                          const s = shipments.find((s) => s.id === item.shipmentId)!
+                          return (
+                            <small>
+                              {s.status === 'delivered' ? 'Доставлено' : 'Доставка ожидается'}{' '}
+                              {s.eta}
+                            </small>
+                          )
+                        })()
+                      : item.shippingEta && <small>{item.shippingEta}</small>}
+                    {(item.shipmentId ||
+                      (order.stage === 'partial' &&
+                        (item.status === 'proposed' || item.status === 'unavailable'))) && (
+                      <button
+                        className="position-toggle"
+                        aria-expanded={expanded.includes(item.id)}
+                        aria-controls={'item-details-' + item.id}
+                        onClick={() =>
+                          setExpanded((current) =>
+                            current.includes(item.id)
+                              ? current.filter((id) => id !== item.id)
+                              : [...current, item.id],
+                          )
+                        }
+                      >
+                        {expanded.includes(item.id) ? 'Свернуть' : 'Подробнее'}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+              {expanded.includes(item.id) && (
+                <tr className="position-detail-row">
+                  <td colSpan={6}>
+                    <div id={'item-details-' + item.id} className="position-details">
                       {(() => {
                         const s = shipments.find((s) => s.id === item.shipmentId)
                         return (
@@ -229,11 +252,11 @@ export function Positions({ order, update }: { order: Order; update: (o: Order) 
                             </button>
                           </div>
                         ))}
-                    </details>
-                  )}
-                </div>
-              </td>
-            </tr>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
