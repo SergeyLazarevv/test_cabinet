@@ -531,7 +531,6 @@ nav a,
 .compose h2,
 .panel h2,
 .submit,
-.intro,
 .meta {
   display: flex;
   align-items: center;
@@ -572,24 +571,6 @@ nav a:hover,
 }
 a:hover:not(.primary) {
   color: var(--accent);
-}
-.intro {
-  background: linear-gradient(110deg, var(--tint), var(--hero));
-  border-radius: 20px;
-  justify-content: space-between;
-  padding: 18px 4% 18px 32px;
-  margin: 30px 0 22px;
-}
-.intro p {
-  max-width: 520px;
-  color: var(--ink);
-  opacity: 0.82;
-  font-size: 16px;
-  margin-top: 10px;
-}
-.intro img {
-  width: 24%;
-  height: 148px;
 }
 .workspace {
   display: grid;
@@ -832,12 +813,6 @@ aside .meta {
   .workspace {
     grid-template-columns: 100%;
   }
-  .intro {
-    padding: 20px;
-  }
-  .intro img {
-    height: auto;
-  }
   .record {
     gap: 7px;
   }
@@ -858,21 +833,6 @@ aside .meta {
     margin-left: 5px;
     padding: 0 6px;
     height: 34px;
-  }
-  .intro {
-    position: relative;
-    margin: 16px 0;
-    padding: 20px 16px;
-  }
-  .intro img {
-    position: absolute;
-    right: 8px;
-    top: 6px;
-    max-height: 58px;
-  }
-  .intro p {
-    font-size: 14px;
-    margin-top: 16px;
   }
   h2 {
     font-size: 19px;

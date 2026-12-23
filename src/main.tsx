@@ -208,16 +208,7 @@ function PageBody({ route }: { route: string }) {
         </>
       ) : (
         <>
-          <div className="intro">
-            <div>
-              <h1>Новая заявка</h1>
-              <p>
-                Укажите, что вам нужно. Мы подберём товары у поставщиков, уточним цены и сроки
-                отгрузки.
-              </p>
-            </div>
-            <img src={import.meta.env.BASE_URL + 'cargo.svg'} alt="" />
-          </div>
+          <h1 className="heading">Создание заявки</h1>
           <div className="workspace">
             <NewOrder />
             <aside>
