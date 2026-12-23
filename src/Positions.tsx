@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { CornerDownRight, Search, Clock3, X } from 'lucide-react'
+import { Search, Clock3, X } from 'lucide-react'
 import { actOnOrder, type Order, type Action } from './api'
 import { money } from './Summary'
 
@@ -32,7 +32,7 @@ export function Positions({ order, update }: { order: Order; update: (o: Order) 
   const byStatus = (key: Filter) =>
     items.filter((i) => key === 'all' || (key === 'matched' ? !!i.supplierName : i.status === key))
   const rows = byStatus(filter).filter((i) =>
-    [i.clientName, i.supplierName, i.supplierSku, i.supplierCompany]
+    [i.clientName, i.supplierSku, i.supplierCompany]
       .join(' ')
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -72,7 +72,7 @@ export function Positions({ order, update }: { order: Order; update: (o: Order) 
         <thead>
           <tr>
             <th>№</th>
-            <th>Запрос и предложение поставщика</th>
+            <th>Товар</th>
             <th>Количество</th>
             <th>Цена за ед.</th>
             <th>Сумма</th>
@@ -86,12 +86,7 @@ export function Positions({ order, update }: { order: Order; update: (o: Order) 
                 <td>{item.id}</td>
                 <td>
                   <b>{item.clientName}</b>
-                  {item.supplierName ? (
-                    <div className="supplier">
-                      <CornerDownRight size={16} />
-                      {item.supplierName}
-                    </div>
-                  ) : (
+                  {!item.supplierName && (
                     <small className="waiting">
                       <Clock3 size={14} />
                       {item.status === 'pending' ? 'Ожидает подбора' : 'Нет предложения'}
