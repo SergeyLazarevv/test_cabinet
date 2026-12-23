@@ -21,7 +21,7 @@ for order in read('history'):
         continue
     number = order['number']
     date = '08.12.2026'
-    c = Canvas(f'public/materials/invoice-{number}-v2.pdf',pagesize=(595,842))
+    c = Canvas(f'public/materials/invoice-{number}-v3.pdf',pagesize=(595,842))
     c.setTitle('Счёт № '+number)
     c.setAuthor('СантехКомплект')
     ink, purple = '#1b1b38','#6444df'
@@ -60,5 +60,4 @@ for order in read('history'):
         c.setStrokeColor('#e5e5ee')
         c.line(36,842-y+18,559,842-y+18)
     text(548,y+14,'Итого   '+price(total)+' ₽',16,'Bold',purple,True)
-    text(36,y+54,'В счёт включены полученные товары.')
     c.save()
