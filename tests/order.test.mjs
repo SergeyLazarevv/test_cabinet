@@ -10,6 +10,47 @@ import {
   matchAfter,
 } from '../src/mocks/model.ts'
 import { readFileSync } from 'node:fs'
+import { orderProgress } from '../src/progress.ts'
+
+test('Progress shows actual partial and repeated stages without inventing completed steps', () => {
+  const partial = {
+    stage: 'partial',
+    events: [
+      { stage: 'received' },
+      { stage: 'matching' },
+      { stage: 'partial' },
+      { stage: 'partial' },
+    ],
+  }
+  assert.deepEqual(orderProgress(partial), {
+    steps: ['received', 'matching', 'partial', 'delivered'],
+    current: 2,
+  })
+  const complete = {
+    stage: 'delivered',
+    events: ['received', 'matching', 'approval', 'shipping', 'transit', 'delivered'].map(
+      (stage) => ({ stage }),
+    ),
+  }
+  assert.equal(orderProgress(complete).steps.includes('partial'), false)
+  const revised = {
+    stage: 'matching',
+    events: ['received', 'matching', 'approval', 'matching'].map((stage) => ({ stage })),
+  }
+  assert.deepEqual(orderProgress(revised), {
+    steps: [
+      'received',
+      'matching',
+      'approval',
+      'matching',
+      'approval',
+      'shipping',
+      'transit',
+      'delivered',
+    ],
+    current: 3,
+  })
+})
 
 const history = historyOrders('/test_cabinet/')
 test('Reference order preserves original amounts and missing price', () => {

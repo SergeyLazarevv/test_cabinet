@@ -1366,3 +1366,33 @@ td:nth-child(2) {
     border-radius: 0;
   }
 }
+.progress ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 8px;
+  justify-content: flex-start;
+  padding: 18px 22px;
+}
+.progress ol li {
+  flex: 1 1 92px;
+  min-width: 90px;
+  text-align: center;
+  line-height: 1.35;
+  justify-content: flex-start;
+}
+.progress ol li + li:before {
+  display: none;
+}
+.progress ol li span {
+  flex: 0 0 28px;
+}
+@media (max-width: 650px) {
+  .progress ol {
+    gap: 14px 6px;
+    padding: 16px;
+  }
+  .progress ol li {
+    flex: 1 1 29%;
+    min-width: 0;
+  }
+}

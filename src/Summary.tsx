@@ -1,5 +1,6 @@
 import { Check, Download, Clock3 } from 'lucide-react'
 import type { Order } from './api'
+import { orderProgress } from './progress'
 
 export const stages = [
   {
@@ -59,10 +60,7 @@ const currency = new Intl.NumberFormat('ru-RU', {
 export const money = (value: number | null) => (value === null ? '—' : currency.format(value / 100))
 
 export function Summary({ order: o }: { order: Order }) {
-  const progressStages = stages.filter((s) => s.key !== 'partial' && s.key !== 'payment')
-  const current = progressStages.findIndex(
-    (s) => s.key === (o.stage === 'payment' ? 'approval' : o.stage),
-  )
+  const { steps, current } = orderProgress(o)
   const stage = stages.find((s) => s.key === o.stage)!
   return (
     <div className="overview">
@@ -71,9 +69,7 @@ export function Summary({ order: o }: { order: Order }) {
           <img src={import.meta.env.BASE_URL + 'cargo.svg'} alt="" />
           <div className="eyebrow">
             <i />
-            {o.stage === 'partial'
-              ? 'Статус заявки'
-              : `Статус заявки · этап ${current + 1} из ${progressStages.length}`}
+            Статус заявки
           </div>
           <h2>{o.stage === 'partial' ? 'Частичная поставка' : stage.title}</h2>
           <p>
@@ -84,20 +80,18 @@ export function Summary({ order: o }: { order: Order }) {
                 : stage.text}
           </p>
         </div>
-        {o.stage !== 'partial' && (
-          <ol aria-label="Обработка заявки">
-            {progressStages.map(({ key, label }, index) => (
-              <li
-                key={key}
-                aria-current={current === index ? 'step' : undefined}
-                className={index < current ? 'done' : index === current ? 'active' : ''}
-              >
-                <span>{index < current ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
-                {label}
-              </li>
-            ))}
-          </ol>
-        )}
+        <ol aria-label="Обработка заявки">
+          {steps.map((key, index) => (
+            <li
+              key={key + '-' + index}
+              aria-current={current === index ? 'step' : undefined}
+              className={index < current ? 'done' : index === current ? 'active' : ''}
+            >
+              <span>{index < current ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
+              {stages.find((s) => s.key === key)?.label}
+            </li>
+          ))}
+        </ol>
       </section>
       <section className="bill">
         <div className="flex justify-between items-center gap-2">
