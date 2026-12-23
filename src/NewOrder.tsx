@@ -91,8 +91,9 @@ export function NewOrder({ address }: { address: string }) {
                   <input
                     required
                     type="number"
-                    step="0.001"
-                    min="0.001"
+                    inputMode="numeric"
+                    step="1"
+                    min="1"
                     max="10000000"
                     value={line.quantity}
                     onChange={(e) => patch({ quantity: e.target.value })}

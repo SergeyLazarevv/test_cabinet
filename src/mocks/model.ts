@@ -41,7 +41,7 @@ export function validDraft(d: Draft) {
         typeof i.unit === 'string' &&
         i.unit.trim() &&
         i.unit.length <= 15 &&
-        Number.isFinite(i.quantity) &&
+        Number.isInteger(i.quantity) &&
         i.quantity > 0 &&
         i.quantity <= 1e7,
     )

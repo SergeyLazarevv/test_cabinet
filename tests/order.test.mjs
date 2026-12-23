@@ -40,7 +40,7 @@ test('Every historical order has its own invoice and consistent totals', () => {
 const submission = {
   number: '123456',
   createdAt: new Date(0).toISOString(),
-  items: [{ clientName: 'Кабель', quantity: 1.5, unit: 'м' }],
+  items: [{ clientName: 'Кабель', quantity: 2, unit: 'м' }],
   comment: 'Белый',
   delivery: { method: 'delivery', address: 'Москва', date: '2027-01-02' },
 }
@@ -49,15 +49,17 @@ test('Submission is accepted then enters matching without invented prices', () =
   assert.equal(order.stage, 'received')
   assert.equal(order.invoice, null)
   assert.equal(order.totalKopecks, null)
-  assert.equal(order.items[0].quantity, 1.5)
+  assert.equal(order.items[0].quantity, 2)
   assert.equal(submittedOrder(submission, matchAfter).stage, 'matching')
 })
-test('Reject empty drafts, whitespace and negative quantities', () => {
+test('Reject empty drafts, whitespace and invalid quantities', () => {
   assert.ok(validDraft(submission))
   for (const items of [
     [],
     [{ ...submission.items[0], clientName: ' ' }],
     [{ ...submission.items[0], quantity: -1 }],
+    [{ ...submission.items[0], quantity: 0 }],
+    [{ clientName: 'Труба DN110', quantity: 1.001, unit: 'шт.' }],
   ]) {
     assert.ok(!validDraft({ ...submission, items }))
   }
