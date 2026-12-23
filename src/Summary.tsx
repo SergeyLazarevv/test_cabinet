@@ -15,16 +15,22 @@ export const stages = [
     text: 'Уточняем цену и срок отгрузки оставшейся позиции. От вас пока ничего не требуется.',
   },
   {
-    key: 'ready',
-    label: 'Предложение',
-    title: 'Предложение готово',
-    text: 'Последнюю позицию найти не удалось. Проверьте состав и скачайте счёт на доступные товары.',
+    key: 'shipping',
+    label: 'Отгрузка',
+    title: 'Готовим к отгрузке',
+    text: 'Комплектуем товары на складе. Следующий этап — передача перевозчику.',
   },
   {
-    key: 'confirmed',
-    label: 'Подтверждена',
-    title: 'Заявка подтверждена',
-    text: 'Получили оплату за подобранные товары. Готовим их к отгрузке. От вас ничего не требуется.',
+    key: 'transit',
+    label: 'В пути',
+    title: 'Заказ в пути',
+    text: 'Перевозчик забрал товары со склада. Подготовьтесь к приёмке по указанному адресу.',
+  },
+  {
+    key: 'delivered',
+    label: 'Доставлено',
+    title: 'Заказ доставлен',
+    text: 'Доставка завершена. Состав заказа и счёт доступны на этой странице.',
   },
 ] as const
 const currency = new Intl.NumberFormat('ru-RU', {
@@ -47,7 +53,11 @@ export function Summary({ order: o }: { order: Order }) {
             Этап {current + 1} из {stages.length}
           </div>
           <h2>{stage.title}</h2>
-          <p>{stage.text}</p>
+          <p>
+            {o.stage === 'matching' && !o.processedCount
+              ? 'Ищем предложения поставщиков. Цены и сроки появятся после подбора. От вас пока ничего не требуется.'
+              : stage.text}
+          </p>
         </div>
         <ol aria-label="Обработка заявки">
           {stages.map(({ key, label }, index) => (
@@ -83,8 +93,10 @@ export function Summary({ order: o }: { order: Order }) {
         </div>
         <strong>{o.totalKopecks === null ? 'Уточняем цены' : money(o.totalKopecks)}</strong>
         <p>
-          {o.processedCount} из {o.totalCount} позиций подобрано
-          {o.stage === 'matching' && '. После подбора последней сумма может измениться.'}
+          Подобрано позиций · {o.processedCount} из {o.totalCount}
+          {o.stage === 'matching' &&
+            o.processedCount > 0 &&
+            '. После подбора последней сумма может измениться.'}
         </p>
         {o.invoice ? (
           <>
@@ -92,7 +104,7 @@ export function Summary({ order: o }: { order: Order }) {
               <Download size={18} />
               Скачать счёт <span>PDF</span>
             </a>
-            <div className="note">Учебный счёт · Не для оплаты</div>
+            <div className="note">Счёт № {o.invoice.number}</div>
           </>
         ) : (
           <p className="mt-auto">Счёт появится после подбора товаров.</p>

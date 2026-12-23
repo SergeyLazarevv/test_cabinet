@@ -1,115 +1,274 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  ArrowLeft,
+  ArrowRight,
   Building2,
-  ChevronDown,
   ChevronRight,
   Sun,
   Moon,
-  PanelsTopLeft,
-  X,
+  UserRound,
+  Plus,
   RefreshCw,
+  Truck,
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
-import { getOrder, type Order, type Scenario } from './api'
-import { Summary, stages } from './Summary'
+import { getOrder, getOrders, getProfile, type Listing, type Order } from './api'
+import { Summary, stages, money } from './Summary'
 import { Positions } from './Positions'
+import { NewOrder } from './NewOrder'
 
-const mocks = import.meta.env.VITE_API_URL ? null : import('./mocks/browser')
-const started = mocks?.then((m) => m.startMocks())
-
-function Buyer({ payer }: { payer: Order['payer'] }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+const start = import.meta.env.VITE_API_URL
+  ? null
+  : import('./mocks/browser').then((m) => m.startMocks())
+const date = (s: string) =>
+  new Date(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+function Profile({ payer: p }: { payer: Order['payer'] }) {
   return (
-    <>
-      <button className="buyer" onClick={() => dialog.current?.showModal()}>
-        <Building2 size={18} />
-        {payer.name}
-        <ChevronRight size={16} />
-      </button>
-      <dialog ref={dialog} aria-labelledby="details">
-        <div className="flex items-center justify-between">
-          <h2 id="details">Реквизиты плательщика</h2>
-          <button aria-label="Закрыть" onClick={() => dialog.current?.close()}>
-            <X />
-          </button>
-        </div>
-        <dl>
-          {Object.entries({
-            Покупатель: payer.name,
-            ИНН: payer.inn,
-            КПП: payer.kpp,
-            Адрес: payer.address,
-            Почта: payer.email,
-          }).map(([key, value]) => (
+    <section className="panel">
+      <h2>
+        <Building2 size={21} />
+        Плательщик
+      </h2>
+      <h3>{p.name}</h3>
+      <dl>
+        {Object.entries({ ИНН: p.inn, КПП: p.kpp, Адрес: p.address, Почта: p.email }).map(
+          ([key, value]) => (
             <div key={key}>
               <dt>{key}</dt>
               <dd>{value}</dd>
             </div>
-          ))}
-        </dl>
-        <p>Учебные реквизиты. Не для реальных платежей.</p>
-      </dialog>
+          ),
+        )}
+      </dl>
+    </section>
+  )
+}
+function List({ orders, compact = false }: { orders: Listing[]; compact?: boolean }) {
+  return (
+    <section className="panel list">
+      <h2>{compact ? 'Последние заявки' : 'Мои заявки'}</h2>
+      {(compact ? orders.slice(0, 3) : orders).map((o) => (
+        <a href={'#/orders/' + o.number} className="record" key={o.number}>
+          <div className="meta">
+            <b>№ {o.number}</b>
+            <span>{date(o.createdAt)}</span>
+          </div>
+          <small className={o.stage === 'delivered' ? 'paid' : 'badge'}>
+            {stages.find((s) => s.key === o.stage)?.label}
+          </small>
+          <p>
+            {o.firstItem}
+            {o.totalCount > 1 ? ' и ещё ' + (o.totalCount - 1) : ''}
+          </p>
+          {!compact && <b>{o.totalKopecks === null ? 'Цена уточняется' : money(o.totalKopecks)}</b>}
+          <ChevronRight size={18} />
+        </a>
+      ))}
+      {!orders.length && <p>Здесь появятся ваши заявки.</p>}
+      {compact && (
+        <a className="more" href="#/account">
+          Все заявки
+          <ArrowRight size={16} />
+        </a>
+      )}
+    </section>
+  )
+}
+function Detail({ order: o }: { order: Order }) {
+  return (
+    <>
+      <a className="back" href="#/account">
+        <ArrowLeft size={17} />
+        Мои заявки
+      </a>
+      <div className="heading">
+        <h1>Заявка № {o.number}</h1>
+        <p>{date(o.createdAt)}</p>
+      </div>
+      <Summary order={o} />
+      <section className="shipment">
+        {o.shipment && (
+          <>
+            <b className="flex items-center gap-2">
+              <Truck size={20} />
+              Доставка
+            </b>
+            <span>
+              Отправитель<b>{o.shipment.sender}</b>
+            </span>
+            <span>
+              Откуда<b>{o.shipment.origin}</b>
+            </span>
+            <span>
+              Куда<b>{o.shipment.destination}</b>
+            </span>
+          </>
+        )}
+        <details>
+          <summary>Реквизиты покупателя · {o.payer.name}</summary>
+          <Profile payer={o.payer} />
+        </details>
+        {o.comment && (
+          <p className="whitespace-pre-wrap">
+            <b>Комментарий</b>
+            {o.comment}
+          </p>
+        )}
+      </section>
+      <Positions items={o.items} />
+    </>
+  )
+}
+
+type Page = { order: Order } | { payer: Order['payer']; orders: Listing[] }
+function PageBody({ route }: { route: string }) {
+  const [page, setPage] = useState<Page>()
+  const [error, setError] = useState(false)
+  const [attempt, retry] = useState(0)
+  const id = route.match(/^#\/orders\/(.+)$/)?.[1]
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: number | undefined
+    async function load() {
+      await start
+      if (signal.aborted) return
+      let result: Page
+      if (id) result = { order: await getOrder(id, signal) }
+      else {
+        const [payer, orders] = await Promise.all([getProfile(signal), getOrders(signal)])
+        result = { payer, orders }
+      }
+
+      if (signal.aborted) return
+      setPage(result)
+      setError(false)
+      const waiting =
+        'order' in result
+          ? result.order.stage === 'received'
+          : result.orders.some((o) => o.stage === 'received')
+      if (waiting) timer = window.setTimeout(refresh, 5000)
+    }
+    const refresh = () =>
+      load().catch(() => {
+        if (!signal.aborted) setError(true)
+      })
+    refresh()
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [id, attempt])
+  const account = route === '#/account'
+  const feedback = error ? (
+    <section role="alert" className="feedback">
+      <h2>Не удалось загрузить данные</h2>
+      <button className="primary" onClick={() => retry(attempt + 1)}>
+        <RefreshCw size={18} />
+        Повторить
+      </button>
+    </section>
+  ) : null
+  if (!page)
+    return (
+      feedback ?? (
+        <div role="status" className="loading motion-safe:animate-pulse">
+          Загрузка…
+          <section />
+        </div>
+      )
+    )
+  if ('order' in page)
+    return (
+      <>
+        {feedback}
+        <Detail order={page.order} />
+      </>
+    )
+  return (
+    <>
+      {feedback}
+      {account ? (
+        <>
+          <div className="heading">
+            <h1>Личный кабинет</h1>
+            <a className="primary" href="#/">
+              <Plus size={18} />
+              Новая заявка
+            </a>
+          </div>
+          <div className="workspace">
+            <List orders={page.orders} />
+            <Profile payer={page.payer} />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="intro">
+            <div>
+              <h1>Новая заявка</h1>
+              <p>
+                Укажите, что вам нужно. Мы подберём товары у поставщиков, уточним цены и сроки
+                отгрузки.
+              </p>
+            </div>
+            <img src={import.meta.env.BASE_URL + 'cargo.svg'} alt="" />
+          </div>
+          <div className="workspace">
+            <NewOrder />
+            <aside>
+              <List orders={page.orders} compact />
+              <a className="company" href="#/account">
+                <Building2 size={18} />
+                {page.payer.name}
+                <ChevronRight size={16} />
+              </a>
+            </aside>
+          </div>
+        </>
+      )}
     </>
   )
 }
 
 function App() {
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
-  const [scenario, setScenario] = useState<Scenario>('matching')
-  const [order, setOrder] = useState<Order>()
-  const [error, setError] = useState(false)
-  const [attempt, retry] = useState(0)
+  const [route, navigate] = useState(location.hash)
+  useEffect(() => {
+    const change = () => {
+      navigate(location.hash)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    async function load() {
-      setError(false)
-      setOrder(undefined)
-      await started
-      if (signal.aborted) return
-      const mock = await mocks
-      mock?.selectScenario(scenario)
-      const result = await getOrder('853933', signal)
-      if (!signal.aborted) setOrder(result)
-    }
-    load().catch(() => {
-      if (!signal.aborted) setError(true)
-    })
-    return () => controller.abort()
-  }, [scenario, attempt])
+  const home = !route || route === '#/'
   return (
     <>
       <header>
         <div className="wrap flex items-center">
-          <img width="35" src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
-          <strong className="brand">Гектор</strong>
-          <span className="subtitle">Кабинет покупателя</span>
-          <div className="grow" />
-          {mocks && (
-            <label className="demo">
-              <PanelsTopLeft size={17} />
-              Демо
-              <ChevronDown size={15} />
-              <select
-                aria-label="Демо-сценарий"
-                value={scenario}
-                onChange={(e) => setScenario(e.target.value as Scenario)}
-              >
-                {stages.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.title}
-                  </option>
-                ))}
-                <option value="error">Ошибка загрузки</option>
-              </select>
-            </label>
-          )}
+          <a href="#/" className="flex items-center">
+            <img width="35" src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
+            <strong className="brand">Гектор</strong>
+          </a>
+          <nav>
+            <a href="#/" aria-current={home ? 'page' : undefined}>
+              <Plus size={18} />
+              Новая заявка
+            </a>
+            <a href="#/account" aria-current={!home ? 'page' : undefined}>
+              <UserRound size={18} />
+              Кабинет
+            </a>
+          </nav>
           <button
             className="theme"
             aria-label={dark ? 'Светлая тема' : 'Тёмная тема'}
@@ -120,36 +279,7 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {error ? (
-          <section role="alert" className="feedback">
-            <h2>Не удалось загрузить заявку</h2>
-            <button
-              className="primary"
-              onClick={() => {
-                if (scenario === 'error') setScenario('matching')
-                else retry(attempt + 1)
-              }}
-            >
-              <RefreshCw size={18} />
-              Повторить
-            </button>
-          </section>
-        ) : order ? (
-          <>
-            <div className="heading">
-              <h1>Заявка № {order.number}</h1>
-              <Buyer payer={order.payer} />
-            </div>
-            <Summary order={order} />
-            <Positions items={order.items} />
-          </>
-        ) : (
-          <div role="status" className="loading motion-safe:animate-pulse">
-            <span>Загружаем заявку…</span>
-            <section />
-            <section />
-          </div>
-        )}
+        <PageBody key={route} route={route} />
       </main>
     </>
   )
