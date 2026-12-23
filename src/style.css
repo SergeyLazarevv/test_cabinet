@@ -1358,3 +1358,11 @@ td:nth-child(2) {
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 850px) {
+  .positions tr.position-detail-row td:first-child {
+    position: static;
+    width: 100%;
+    text-align: left;
+    border-radius: 0;
+  }
+}
