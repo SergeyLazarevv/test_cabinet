@@ -22,7 +22,8 @@ test('Reference order preserves original amounts and missing price', () => {
   assert.equal(order.totalKopecks, 13178600)
   assert.equal(order.processedCount, 9)
   assert.equal(order.totalCount, 10)
-  assert.equal(order.paymentStatus, 'unpaid')
+  assert.equal(order.paymentStatus, 'none')
+  assert.equal(order.invoice, null)
   assert.equal(order.items.at(-1).unitPriceKopecks, null)
   assert.equal(order.shipments.length, 2)
 })
@@ -35,7 +36,7 @@ test('Partial decisions preserve other shipments and the invoice', () => {
   )
   assert.equal(approved.items.find((i) => i.id === 9).status, 'awaiting')
   assert.deepEqual(approved.shipments, order.shipments)
-  assert.equal(approved.invoice.url, order.invoice.url)
+  assert.equal(approved.invoice, null)
   const decision = applyAction(
     approved,
     { kind: 'declineItem', itemId: 10, text: 'Искать замену' },
@@ -50,12 +51,16 @@ test('Every historical order has its own invoice and consistent totals', () => {
       o.totalKopecks,
       o.items.reduce((sum, i) => sum + i.unitPriceKopecks * i.quantity, 0),
     )
-    assert.equal(
-      readFileSync('public/materials/' + o.invoice.filename)
-        .subarray(0, 5)
-        .toString(),
-      '%PDF-',
-    )
+    if (o.stage !== 'delivered') {
+      assert.equal(o.invoice, null)
+      assert.equal(o.paymentStatus, 'none')
+    } else
+      assert.equal(
+        readFileSync('public/materials/' + o.invoice.filename)
+          .subarray(0, 5)
+          .toString(),
+        '%PDF-',
+      )
     for (const s of o.shipments)
       for (const id of s.itemIds) {
         const item = o.items.find((i) => i.id === id)
@@ -102,8 +107,9 @@ test('Approval and revision are independent from payment and leave the seed unch
   const o = history.find((o) => o.stage === 'approval')
   const at = new Date().toISOString()
   const accepted = applyAction(o, { kind: 'approve' }, at)
-  assert.equal(accepted.stage, 'payment')
-  assert.equal(accepted.paymentStatus, 'unpaid')
+  assert.equal(accepted.stage, 'shipping')
+  assert.equal(accepted.paymentStatus, 'none')
+  assert.equal(accepted.invoice, null)
   assert.equal(applyAction(accepted, { kind: 'approve' }, at), null)
   const revised = applyAction(o, { kind: 'revise', text: 'Заменить муфту' }, at)
   assert.equal(revised.stage, 'matching')

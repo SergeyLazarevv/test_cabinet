@@ -30,7 +30,7 @@ export const stages = [
     key: 'payment',
     label: 'Ожидает оплаты',
     title: 'Ожидаем оплату',
-    text: 'Предложение согласовано. Отгрузка начнётся после оплаты.',
+    text: 'Счёт доступен после получения товаров.',
   },
   {
     key: 'shipping',
@@ -136,7 +136,7 @@ export function Summary({ order: o }: { order: Order }) {
             <div className="note">Счёт № {o.invoice.number}</div>
           </>
         ) : (
-          <p className="mt-auto">Счёт появится после подбора товаров.</p>
+          <p className="mt-auto">Счёт появится после получения товаров.</p>
         )}
       </section>
     </div>

@@ -184,7 +184,7 @@ export function historyOrders(base: string): Order[] {
             ? null
             : status === 'awaiting'
               ? 'Поступление до 28 декабря 2026 г.'
-              : i.shippingEta,
+              : (i.shippingEta?.replace('после оплаты', 'после согласования') ?? null),
         }
       })
     const filename = 'invoice-' + number + '.pdf'
@@ -212,8 +212,9 @@ export function historyOrders(base: string): Order[] {
       totalCount: items.length,
       processedCount: items.filter((i) => i.supplierName).length,
       totalKopecks: items.reduce((sum, i) => sum + (i.lineTotalKopecks ?? 0), 0),
-      paymentStatus: stage === 'approval' || stage === 'partial' ? 'unpaid' : 'paid',
-      invoice: { number, filename, url: base + 'materials/' + filename },
+      paymentStatus: stage === 'delivered' ? 'paid' : 'none',
+      invoice:
+        stage === 'delivered' ? { number, filename, url: base + 'materials/' + filename } : null,
     }
   })
 }
@@ -294,9 +295,9 @@ export function applyAction(order: Order, action: Action, at: string): Order | n
   }
   if (order.stage !== 'approval') return null
   if (action.kind === 'approve') {
-    next.stage = 'payment'
-    next.items = next.items.map((i) => ({ ...i, status: 'approved', buyerDecision: 'approved' }))
-    next.events.push({ stage: 'payment', at, note: 'Предложение согласовано покупателем' })
+    next.stage = 'shipping'
+    next.items = next.items.map((i) => ({ ...i, status: 'shipping', buyerDecision: 'approved' }))
+    next.events.push({ stage: 'shipping', at, note: 'Предложение согласовано покупателем' })
   } else {
     next.stage = 'matching'
     next.events.push({ stage: 'matching', at, note: 'Запрошены изменения · ' + action.text.trim() })
