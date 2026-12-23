@@ -89,7 +89,17 @@ export function submittedOrder(d: Submission, now = Date.now()): Order {
 
 export function historyOrders(base: string): Order[] {
   return history.map(({ number, createdAt, stage, ids }) => {
-    const items = source.items.filter((i) => ids.includes(i.id)) as Item[]
+    const shippingByOrder: Record<string, string> = {
+      '853862': 'Отгрузка запланирована на 25 декабря 2026 г.',
+      '853791': 'Отгружено 19 декабря 2026 г.',
+      '853210': 'Отгружено 7 декабря 2026 г.',
+    }
+    const items = source.items
+      .filter((i) => ids.includes(i.id))
+      .map((i) => ({
+        ...i,
+        shippingEta: shippingByOrder[number] ?? i.shippingEta,
+      })) as Item[]
     const filename = 'invoice-' + number + '.pdf'
     const pending = stage === 'matching' || stage === 'approval'
     const steps: Stage[] = ['received', 'matching', 'approval', 'shipping', 'transit', 'delivered']
@@ -110,6 +120,16 @@ export function historyOrders(base: string): Order[] {
         number === '853933'
           ? {
               ...i,
+              shippingEta:
+                i.id === 1 || i.id === 3
+                  ? 'Отгружено 24 декабря 2026 г.'
+                  : i.id === 2 || i.id === 4 || i.id === 5
+                    ? 'Отгрузка 25 декабря 2026 г.'
+                    : i.id === 6 || i.id === 7 || i.id === 8
+                      ? 'Ожидаем от поставщика до 28 декабря 2026 г.'
+                      : i.id === 9
+                        ? 'Срок уточняется после согласования'
+                        : null,
               status:
                 i.id === 10
                   ? 'unavailable'
@@ -142,7 +162,7 @@ export function historyOrders(base: string): Order[] {
                 status: 'transit',
                 itemIds: [1, 3],
                 tracking: 'PT-853933-1',
-                eta: '25 декабря',
+                eta: '25 декабря 2026 г.',
               },
               {
                 id: 'supplier-b',
@@ -153,7 +173,7 @@ export function historyOrders(base: string): Order[] {
                 status: 'shipping',
                 itemIds: [2, 4, 5],
                 tracking: 'GK-853933-2',
-                eta: '26 декабря',
+                eta: '26 декабря 2026 г.',
               },
             ]
           : [],
@@ -166,7 +186,18 @@ export function historyOrders(base: string): Order[] {
         .reduce((sum, i) => sum + (i.lineTotalKopecks ?? 0), 0),
       paymentStatus: pending ? 'unpaid' : 'paid',
       invoice: { number, filename, url: base + 'materials/' + filename },
-      shipment: pending ? null : shipment(payer.address),
+      shipment: pending
+        ? null
+        : {
+            ...shipment(payer.address),
+            deliveryDate:
+              number === '853210'
+                ? '8 декабря 2026 г.'
+                : number === '853791'
+                  ? '25 декабря 2026 г.'
+                  : '26 декабря 2026 г.',
+            delivered: number === '853210',
+          },
     }
   })
 }

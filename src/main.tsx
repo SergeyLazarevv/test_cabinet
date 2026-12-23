@@ -174,6 +174,12 @@ function Detail({ order: o, update }: { order: Order; update: (o: Order) => void
             <span>
               Куда<b>{o.shipment.destination}</b>
             </span>
+            {o.shipment.deliveryDate && (
+              <span>
+                {o.shipment.delivered ? 'Доставлено' : 'Ожидаемая доставка'}
+                <b>{o.shipment.deliveryDate}</b>
+              </span>
+            )}
           </>
         )}
         <details>

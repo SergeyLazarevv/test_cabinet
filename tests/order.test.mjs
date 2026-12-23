@@ -15,8 +15,8 @@ const history = historyOrders('/test_cabinet/')
 test('Reference order preserves original amounts and missing price', () => {
   const order = history.find((o) => o.number === source.number)
   for (const [index, item] of order.items.entries()) {
-    const { status, shipmentId, buyerDecision, ...original } = item
-    const { status: originalStatus, ...expected } = source.items[index]
+    const { status, shipmentId, buyerDecision, shippingEta, ...original } = item
+    const { status: originalStatus, shippingEta: originalEta, ...expected } = source.items[index]
     assert.deepEqual(original, expected)
   }
   assert.equal(order.totalKopecks, 13178600)

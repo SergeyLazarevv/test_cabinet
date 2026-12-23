@@ -45,7 +45,7 @@ export function PartialDelivery({ order, update }: { order: Order; update: (o: O
         .filter((i) => i.status === 'awaiting')
         .map((i) => (
           <p key={i.id}>
-            {i.clientName} · {i.quantity} {i.unit} · срок уточняется
+            {i.clientName} · {i.quantity} {i.unit} · {i.shippingEta ?? 'срок уточняется'}
           </p>
         ))}
       {order.items

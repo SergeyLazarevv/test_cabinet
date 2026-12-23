@@ -43,7 +43,13 @@ export interface Order {
   messages: Message[]
   manager: { name: string; email: string }
   shipments: Shipment[]
-  shipment: { sender: string; origin: string; destination: string } | null
+  shipment: {
+    sender: string
+    origin: string
+    destination: string
+    deliveryDate?: string
+    delivered?: boolean
+  } | null
   paymentStatus: 'unpaid' | 'paid' | 'none'
   payer: { name: string; inn: string; kpp: string; email: string; address: string }
   invoice: { number: string; filename: string; url: string } | null
