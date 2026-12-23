@@ -14,13 +14,35 @@ import { readFileSync } from 'node:fs'
 const history = historyOrders('/test_cabinet/')
 test('Reference order preserves original amounts and missing price', () => {
   const order = history.find((o) => o.number === source.number)
-  assert.deepEqual(order.items, source.items)
+  for (const [index, item] of order.items.entries()) {
+    const { status, shipmentId, buyerDecision, ...original } = item
+    const { status: originalStatus, ...expected } = source.items[index]
+    assert.deepEqual(original, expected)
+  }
   assert.equal(order.totalKopecks, 13178600)
   assert.equal(order.processedCount, 9)
   assert.equal(order.totalCount, 10)
   assert.equal(order.paymentStatus, 'unpaid')
   assert.equal(order.items.at(-1).unitPriceKopecks, null)
   assert.equal(order.shipment, null)
+})
+test('Partial decisions preserve other shipments and the invoice', () => {
+  const order = history.find((o) => o.number === '853933')
+  const approved = applyAction(
+    order,
+    { kind: 'approveItems', itemIds: [9] },
+    new Date().toISOString(),
+  )
+  assert.equal(approved.items.find((i) => i.id === 9).status, 'awaiting')
+  assert.deepEqual(approved.shipments, order.shipments)
+  assert.equal(approved.invoice.url, order.invoice.url)
+  const decision = applyAction(
+    approved,
+    { kind: 'declineItem', itemId: 10, text: 'Искать замену' },
+    new Date().toISOString(),
+  )
+  assert.equal(decision.items.find((i) => i.id === 10).buyerNote, 'Искать замену')
+  assert.equal(decision.items.find((i) => i.id === 1).status, 'transit')
 })
 test('Every historical order has its own invoice and consistent totals', () => {
   for (const o of history) {

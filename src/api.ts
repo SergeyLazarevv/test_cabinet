@@ -8,7 +8,30 @@ export interface Item {
   unitPriceKopecks: number | null
   lineTotalKopecks: number | null
   shippingEta: string | null
-  status: 'matched' | 'pending' | 'unavailable'
+  status:
+    | 'matched'
+    | 'pending'
+    | 'proposed'
+    | 'approved'
+    | 'awaiting'
+    | 'unavailable'
+    | 'shipping'
+    | 'transit'
+    | 'delivered'
+  shipmentId: string | null
+  buyerDecision: 'pending' | 'approved' | 'declined' | null
+  buyerNote?: string
+}
+export interface Shipment {
+  id: string
+  supplier: string
+  sender: string
+  origin: string
+  destination: string
+  status: 'awaiting' | 'shipping' | 'transit' | 'delivered'
+  itemIds: number[]
+  tracking: string
+  eta: string
 }
 export interface Order {
   number: string
@@ -19,6 +42,7 @@ export interface Order {
   events: OrderEvent[]
   messages: Message[]
   manager: { name: string; email: string }
+  shipments: Shipment[]
   shipment: { sender: string; origin: string; destination: string } | null
   paymentStatus: 'unpaid' | 'paid' | 'none'
   payer: { name: string; inn: string; kpp: string; email: string; address: string }
@@ -32,13 +56,19 @@ export interface Order {
 export const apiBase = import.meta.env.VITE_API_URL || import.meta.env.BASE_URL + 'api'
 
 export type Stage = 'received' | 'matching' | 'approval' | 'shipping' | 'transit' | 'delivered'
-export type RequestLine = Pick<Item, 'clientName' | 'quantity' | 'unit'>
-export type Draft = { items: RequestLine[]; comment: string; delivery: Delivery }
+export type OrderEvent = { stage: Stage; at: string; note?: string }
+export type Action =
+  | { kind: 'approve' }
+  | { kind: 'revise'; text: string }
+  | { kind: 'approveItems'; itemIds: number[] }
+  | { kind: 'declineItem'; itemId: number; text: string }
+  | { kind: 'message'; text: string }
 export type Listing = Pick<
   Order,
   'number' | 'createdAt' | 'totalCount' | 'stage' | 'totalKopecks'
 > & { firstItem: string; names: string[] }
-
+export type RequestLine = Pick<Item, 'clientName' | 'quantity' | 'unit'>
+export type Draft = { items: RequestLine[]; comment: string; delivery: Delivery }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(apiBase + path, init)
   if (!response.ok) throw new Error('HTTP ' + response.status)
@@ -55,12 +85,10 @@ export const createOrder = (draft: Draft) =>
     body: JSON.stringify(draft),
   })
 export type Delivery = { method: 'delivery' | 'pickup'; address: string; date: string }
-export type OrderEvent = { stage: Stage; at: string; note?: string }
 export type Message = { at: string; text: string; author: 'buyer' | 'manager' }
 export type Suggestion = { name: string; unit: string; sku?: string; recent: boolean }
 export const suggest = (q: string, signal: AbortSignal) =>
   request<Suggestion[]>('/products?q=' + encodeURIComponent(q), { signal })
-export type Action = { kind: 'approve' } | { kind: 'revise' | 'message'; text: string }
 export const actOnOrder = (number: string, action: Action) =>
   request<Order>('/orders/' + encodeURIComponent(number) + '/actions', {
     method: 'POST',

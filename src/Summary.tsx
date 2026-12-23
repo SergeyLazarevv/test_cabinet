@@ -58,11 +58,13 @@ export function Summary({ order: o }: { order: Order }) {
             <i />
             Этап {current + 1} из {stages.length}
           </div>
-          <h2>{stage.title}</h2>
+          <h2>{o.shipments.length ? 'Частичная поставка' : stage.title}</h2>
           <p>
-            {o.stage === 'matching' && !o.processedCount
-              ? 'Ищем предложения поставщиков. Цены и сроки появятся после подбора. От вас пока ничего не требуется.'
-              : stage.text}
+            {o.shipments.length
+              ? 'Товары поставляются частями. Состав и состояние каждой отправки указаны ниже.'
+              : o.stage === 'matching' && !o.processedCount
+                ? 'Ищем предложения поставщиков. Цены и сроки появятся после подбора. От вас пока ничего не требуется.'
+                : stage.text}
           </p>
         </div>
         <ol aria-label="Обработка заявки">

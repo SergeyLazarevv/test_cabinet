@@ -14,7 +14,8 @@ type Filter = keyof typeof filters
 export function Positions({ items }: { items: Item[] }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
-  const byStatus = (key: Filter) => items.filter((i) => key === 'all' || i.status === key)
+  const byStatus = (key: Filter) =>
+    items.filter((i) => key === 'all' || (key === 'matched' ? !!i.supplierName : i.status === key))
   const rows = byStatus(filter).filter((i) =>
     [i.clientName, i.supplierName, i.supplierSku]
       .join(' ')
@@ -79,6 +80,17 @@ export function Positions({ items }: { items: Item[] }) {
                     <Clock3 size={14} />
                     {item.status === 'pending' ? 'Ожидает подбора' : 'Нет предложения'}
                   </small>
+                )}
+                {item.shipmentId && (
+                  <small className="badge">
+                    {item.status === 'transit' ? 'В пути' : 'Подготовка к отгрузке'}
+                  </small>
+                )}
+                {item.status === 'awaiting' && (
+                  <small className="waiting">Ожидает поставщика</small>
+                )}
+                {item.status === 'proposed' && (
+                  <small className="waiting">Требует согласования</small>
                 )}
               </td>
               <td data-label="Количество">
