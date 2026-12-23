@@ -18,35 +18,80 @@ export function PartialDelivery({ order, update }: { order: Order; update: (o: O
     <section className="activity partial">
       <h2>Поставки по заявке</h2>
 
-      {order.shipments.map((s) => (
-        <article className="bubble" key={s.id}>
-          <b>
-            {s.status === 'transit'
-              ? 'В пути'
-              : s.status === 'delivered'
-                ? 'Доставлено'
-                : 'Подготовка к отгрузке'}{' '}
-            · {s.supplier}
-          </b>
-          <p>
-            Отправитель {s.sender} · {s.origin} → {s.destination}
-          </p>
-          <p>
-            {s.status === 'delivered' ? 'Доставлено' : 'Ожидаемая доставка'} {s.eta} ·{' '}
-            {s.status === 'shipping' ? 'Плановая отгрузка' : 'Отгружено'} {s.dispatch}
-          </p>
-          <p>
-            Перевозчик {s.carrier}
-            {s.tracking && <> · Номер отслеживания {s.tracking}</>}
-          </p>
-          <p>
-            {s.itemIds
-              .map((id) => order.items.find((i) => i.id === id)?.clientName)
-              .filter(Boolean)
-              .join(', ')}
-          </p>
-        </article>
-      ))}
+      <p className="delivery-intro">
+        Отправки сгруппированы по поставщикам. Откройте отправку, чтобы увидеть состав и сведения о
+        доставке.
+      </p>
+      <div className="delivery-list">
+        {order.shipments.map((s, index) => (
+          <details className="delivery-card" key={s.id}>
+            <summary>
+              <span className="delivery-number">
+                Отправка {index + 1}
+                <b>{s.supplier}</b>
+              </span>
+              <span className="delivery-state">
+                <small className="badge">
+                  {s.status === 'transit'
+                    ? 'В пути'
+                    : s.status === 'delivered'
+                      ? 'Доставлено'
+                      : 'Готовится к отгрузке'}
+                </small>
+                <span>
+                  {s.itemIds.length} поз. · {s.status === 'delivered' ? 'Доставлено' : 'Ожидается'}{' '}
+                  {s.eta}
+                </span>
+              </span>
+              <span className="delivery-more">Подробнее ↓</span>
+            </summary>
+            <div className="delivery-detail">
+              <dl>
+                <div>
+                  <dt>Отправитель</dt>
+                  <dd>{s.sender}</dd>
+                </div>
+                <div>
+                  <dt>Откуда</dt>
+                  <dd>{s.origin}</dd>
+                </div>
+                <div>
+                  <dt>Куда</dt>
+                  <dd>{s.destination}</dd>
+                </div>
+                <div>
+                  <dt>Перевозчик</dt>
+                  <dd>{s.carrier}</dd>
+                </div>
+                <div>
+                  <dt>{s.status === 'shipping' ? 'Плановая отгрузка' : 'Отгружено'}</dt>
+                  <dd>{s.dispatch}</dd>
+                </div>
+                <div>
+                  <dt>Номер отслеживания</dt>
+                  <dd>{s.tracking ?? 'Появится после передачи перевозчику'}</dd>
+                </div>
+              </dl>
+              <h3>Состав отправки</h3>
+              <ul>
+                {s.itemIds.map((id) => {
+                  const item = order.items.find((i) => i.id === id)
+                  return (
+                    item && (
+                      <li key={id}>
+                        <span>{item.clientName}</span>
+                        <b>
+                          {item.quantity} {item.unit}
+                        </b>
+                      </li>
+                    )
+                  )
+                })}
+              </ul>
+            </div>
+          </details>
+        ))}
+      </div>
       {order.items.some((i) => i.status === 'awaiting') && <h3>Ожидают поставщика</h3>}
       {order.items
         .filter((i) => i.status === 'awaiting')

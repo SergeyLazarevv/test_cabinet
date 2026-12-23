@@ -72,8 +72,8 @@ export function Summary({ order: o }: { order: Order }) {
           <div className="eyebrow">
             <i />
             {o.stage === 'partial'
-              ? 'Позиции на разных этапах'
-              : `Этап ${current + 1} из ${progressStages.length}`}
+              ? 'Статус заявки'
+              : `Статус заявки · этап ${current + 1} из ${progressStages.length}`}
           </div>
           <h2>{o.stage === 'partial' ? 'Частичная поставка' : stage.title}</h2>
           <p>
