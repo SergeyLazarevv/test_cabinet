@@ -187,7 +187,7 @@ export function historyOrders(base: string): Order[] {
               : (i.shippingEta?.replace('после оплаты', 'после согласования') ?? null),
         }
       })
-    const filename = 'invoice-' + number + '.pdf'
+    const filename = 'invoice-' + number + (stage === 'delivered' ? '-v2' : '') + '.pdf'
     const steps: Stage[] =
       stage === 'partial'
         ? ['received', 'matching', 'partial']
