@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CornerDownRight, Search, Clock3, X } from 'lucide-react'
-import type { Item, Shipment } from './api'
+import { actOnOrder, type Order, type Action } from './api'
 import { money } from './Summary'
 
 const filters = {
@@ -11,7 +11,21 @@ const filters = {
 } as const
 type Filter = keyof typeof filters
 
-export function Positions({ items, shipments }: { items: Item[]; shipments: Shipment[] }) {
+export function Positions({ order, update }: { order: Order; update: (o: Order) => void }) {
+  const { items, shipments } = order
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function decide(action: Action) {
+    setBusy(true)
+    setError('')
+    try {
+      update(await actOnOrder(order.number, action))
+    } catch {
+      setError('Не удалось сохранить решение. Повторите попытку.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const byStatus = (key: Filter) =>
@@ -119,12 +133,111 @@ export function Positions({ items, shipments }: { items: Item[]; shipments: Ship
                         )
                       })()
                     : item.shippingEta && <small>{item.shippingEta}</small>}
+                  {(item.shipmentId ||
+                    (order.stage === 'partial' &&
+                      (item.status === 'proposed' || item.status === 'unavailable'))) && (
+                    <details className="position-details">
+                      <summary>Подробнее</summary>
+                      {(() => {
+                        const s = shipments.find((s) => s.id === item.shipmentId)
+                        return (
+                          s && (
+                            <div className="position-detail-content">
+                              <dl>
+                                <div>
+                                  <dt>Поставщик</dt>
+                                  <dd>{s.supplier}</dd>
+                                </div>
+                                <div>
+                                  <dt>Отправитель</dt>
+                                  <dd>{s.sender}</dd>
+                                </div>
+                                <div>
+                                  <dt>Склад отправления</dt>
+                                  <dd>{s.origin}</dd>
+                                </div>
+                                <div>
+                                  <dt>Адрес доставки</dt>
+                                  <dd>{s.destination}</dd>
+                                </div>
+                                <div>
+                                  <dt>Перевозчик</dt>
+                                  <dd>{s.carrier}</dd>
+                                </div>
+                                <div>
+                                  <dt>
+                                    {s.status === 'shipping' ? 'Плановая отгрузка' : 'Отгружено'}
+                                  </dt>
+                                  <dd>{s.dispatch}</dd>
+                                </div>
+                                <div>
+                                  <dt>Номер отслеживания</dt>
+                                  <dd>{s.tracking ?? 'Появится после передачи перевозчику'}</dd>
+                                </div>
+                              </dl>
+                              <p>
+                                В этой отправке {s.itemIds.length} поз. ·{' '}
+                                {s.itemIds
+                                  .map((id) => items.find((i) => i.id === id)?.clientName)
+                                  .filter(Boolean)
+                                  .join(', ')}
+                              </p>
+                            </div>
+                          )
+                        )
+                      })()}
+                      {order.stage === 'partial' && item.status === 'proposed' && (
+                        <button
+                          className="add"
+                          disabled={busy}
+                          onClick={() => decide({ kind: 'approveItems', itemIds: [item.id] })}
+                        >
+                          Согласовать позицию
+                        </button>
+                      )}
+                      {order.stage === 'partial' &&
+                        item.status === 'unavailable' &&
+                        (item.buyerNote ? (
+                          <p>Ваш выбор: {item.buyerNote}</p>
+                        ) : (
+                          <div className="decision">
+                            <button
+                              className="add"
+                              disabled={busy}
+                              onClick={() =>
+                                decide({
+                                  kind: 'declineItem',
+                                  itemId: item.id,
+                                  text: 'Искать замену',
+                                })
+                              }
+                            >
+                              Искать замену
+                            </button>
+                            <button
+                              className="add"
+                              disabled={busy}
+                              onClick={() =>
+                                decide({
+                                  kind: 'declineItem',
+                                  itemId: item.id,
+                                  text: 'Отказаться от позиции',
+                                })
+                              }
+                            >
+                              Отказаться от позиции
+                            </button>
+                          </div>
+                        ))}
+                    </details>
+                  )}
                 </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {error && <p role="alert">{error}</p>}
       {!rows.length && (
         <div className="feedback" role="status">
           Ничего не найдено

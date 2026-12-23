@@ -17,7 +17,6 @@ import { getOrder, getOrders, getProfile, type Listing, type Order } from './api
 import { Summary, stages, money } from './Summary'
 import { Positions } from './Positions'
 import { Activity } from './Activity'
-import { PartialDelivery } from './PartialDelivery'
 import { NewOrder, repeatOrder } from './NewOrder'
 
 const start = import.meta.env.VITE_API_URL
@@ -144,9 +143,7 @@ function Detail({ order: o, update }: { order: Order; update: (o: Order) => void
         </div>
       </div>
       <Summary order={o} />
-      {(o.shipments.length > 0 || o.stage === 'partial') && (
-        <PartialDelivery order={o} update={update} />
-      )}
+      <Positions order={o} update={update} />
       <Activity order={o} update={update} />
       <section className="shipment">
         {
@@ -171,7 +168,6 @@ function Detail({ order: o, update }: { order: Order; update: (o: Order) => void
           </p>
         )}
       </section>
-      <Positions items={o.items} shipments={o.shipments} />
     </>
   )
 }
