@@ -44,7 +44,6 @@ button:hover {
 }
 button:focus-visible,
 a:focus-visible,
-.demo:focus-within,
 .search:focus-within {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -762,7 +761,7 @@ aside .meta {
 }
 .progress ol {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 21px 10px;
 }
 .progress li,
@@ -801,7 +800,7 @@ aside .meta {
   .entry {
     grid-template-columns: 1fr 1fr 38px;
   }
-  .entry label:first-child {
+  .entry .finder {
     grid-column: 1/-1;
   }
   .panel,
@@ -905,5 +904,223 @@ td:nth-child(2) {
   }
   .bill strong {
     font-size: 28px;
+  }
+}
+.compose {
+  overflow: visible;
+}
+.finder,
+.findbox {
+  position: relative;
+  min-width: 0;
+}
+.findbox > svg {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  color: var(--muted);
+}
+.compose .findbox input {
+  padding-left: 37px;
+}
+.suggestions {
+  background: var(--surface);
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 5px);
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px #16103920;
+  max-height: min(350px, 48vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.resultHint,
+.suggestions p,
+.event time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.resultHint {
+  padding: 10px 14px;
+  font-weight: 650;
+}
+.suggestions [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.suggestions [role='option']:hover,
+.suggestions [aria-selected='true'] {
+  background: var(--tint);
+}
+.suggestions svg,
+.activity svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.suggestions b {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.manual {
+  background: var(--surface);
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-weight: 700;
+}
+.deliveryFields,
+.listFilters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.deliveryFields {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.compose input[type='date'] {
+  min-width: 0;
+  appearance: none;
+}
+.destination {
+  margin-bottom: 18px;
+}
+.repeat,
+.decision .add,
+.decision .primary {
+  margin: 0;
+}
+.listFilters {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.listFilters :is(input, select),
+.activity textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  min-width: 0;
+}
+.listFilters input:focus {
+  outline: 2px solid var(--accent);
+}
+.activity,
+.notice {
+  margin-top: 18px;
+  padding: 4px 24px;
+}
+.activity details + details {
+  border-top: 1px solid var(--line);
+}
+.activity summary,
+.decision,
+.notice,
+.event {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 15px;
+}
+.activity summary {
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.activity summary:after {
+  content: '+';
+  font-size: 18px;
+  margin-left: auto;
+}
+.activity details[open] summary:after {
+  content: '−';
+}
+.activity [role='status'] {
+  padding-top: 12px;
+  color: var(--accent);
+}
+.event {
+  align-items: baseline;
+  padding: 8px 0 12px;
+  gap: 24px;
+}
+.event time {
+  flex-shrink: 0;
+}
+.event p,
+.bubble p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bubble {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  margin-top: 10px;
+}
+.decision {
+  flex-wrap: wrap;
+}
+.decision textarea {
+  flex: 1 1 270px;
+  resize: vertical;
+}
+.notice {
+  background: var(--tint);
+  border-radius: 12px;
+  color: var(--accent);
+  justify-content: space-between;
+}
+.progress li {
+  font-size: clamp(11px, 1vw, 13px);
+}
+@media (max-width: 1100px) {
+  .progress li {
+    font-size: 10px;
+  }
+}
+@media (max-width: 650px) {
+  .deliveryFields,
+  .listFilters {
+    grid-template-columns: 100%;
+    gap: 10px;
+  }
+  .activity {
+    padding: 2px 16px;
+  }
+  .progress ol {
+    padding: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+  .progress li:nth-child(4):before {
+    display: none;
+  }
+  .progress li {
+    font-size: clamp(10px, 2.7vw, 12px);
+  }
+  .event {
+    gap: 10px;
+  }
+  .decision > * {
+    width: 100%;
+    justify-content: center;
+  }
+  .decision textarea {
+    font-size: 16px;
+  }
+  .suggestions [role='option'] {
+    padding: 10px;
+    font-size: 13px;
   }
 }

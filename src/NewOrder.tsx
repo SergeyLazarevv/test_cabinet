@@ -1,16 +1,43 @@
 import { useState, type FormEvent } from 'react'
 import { Plus, Trash2, ArrowRight, ClipboardList } from 'lucide-react'
-import { createOrder } from './api'
+import { ProductInput } from './ProductInput'
+import { createOrder, today, type Order } from './api'
 
 const blank = () => ({ key: crypto.randomUUID(), clientName: '', quantity: '1', unit: 'шт.' })
 const storageKey = 'hector:draft'
-type DraftForm = { lines: ReturnType<typeof blank>[]; comment: string }
+type DraftForm = {
+  lines: ReturnType<typeof blank>[]
+  comment: string
+  method: 'delivery' | 'pickup'
+  address: string
+  date: string
+}
 
-export function NewOrder() {
-  const [draft, setDraft] = useState<DraftForm>(
-    () =>
-      JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') ?? { lines: [blank()], comment: '' },
+export function repeatOrder(order: Order) {
+  if (
+    sessionStorage.getItem(storageKey) &&
+    !window.confirm('Заменить текущий черновик товарами из этой заявки?')
   )
+    return
+  const lines = order.items.map((i) => ({
+    ...blank(),
+    clientName: i.clientName,
+    unit: i.unit,
+    quantity: String(i.quantity),
+  }))
+  sessionStorage.setItem(storageKey, JSON.stringify({ lines, comment: '' }))
+  location.hash = '/'
+}
+
+export function NewOrder({ address }: { address: string }) {
+  const [draft, setDraft] = useState<DraftForm>(() => ({
+    lines: [blank()],
+    comment: '',
+    method: 'delivery',
+    address,
+    date: '',
+    ...JSON.parse(sessionStorage.getItem(storageKey) ?? '{}'),
+  }))
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const { lines, comment } = draft
@@ -32,6 +59,11 @@ export function NewOrder() {
           unit,
         })),
         comment: comment.trim(),
+        delivery: {
+          method: draft.method,
+          address: draft.method === 'pickup' ? 'Подольск, склад «Южный»' : draft.address.trim(),
+          date: draft.date,
+        },
       })
       sessionStorage.removeItem(storageKey)
       location.hash = '/orders/' + result.number
@@ -53,17 +85,7 @@ export function NewOrder() {
               update({ lines: lines.map((l) => (l === line ? { ...l, ...change } : l)) })
             return (
               <div key={line.key} className="entry">
-                <label>
-                  Наименование и характеристики
-                  <input
-                    required
-                    pattern=".*\S.*"
-                    maxLength={250}
-                    placeholder="Например, труба ПВХ DN110, 3 м"
-                    value={line.clientName}
-                    onChange={(e) => patch({ clientName: e.target.value })}
-                  />
-                </label>
+                <ProductInput value={line.clientName} change={patch} />
                 <label>
                   Количество
                   <input
@@ -116,12 +138,48 @@ export function NewOrder() {
             <Plus size={18} />
             Добавить позицию
           </button>
+          <div className="deliveryFields">
+            <label>
+              Способ получения
+              <select
+                value={draft.method}
+                onChange={(e) => update({ method: e.target.value as DraftForm['method'] })}
+              >
+                <option value="delivery">Доставка</option>
+                <option value="pickup">Самовывоз</option>
+              </select>
+            </label>
+            <label>
+              Желаемая дата
+              <input
+                type="date"
+                min={today()}
+                value={draft.date}
+                onChange={(e) => update({ date: e.target.value })}
+              />
+            </label>
+          </div>
+          {draft.method === 'delivery' ? (
+            <label className="destination">
+              Адрес доставки
+              <input
+                required
+                pattern=".*\S.*"
+                maxLength={250}
+                value={draft.address}
+                placeholder="Город, улица, дом"
+                onChange={(e) => update({ address: e.target.value })}
+              />
+            </label>
+          ) : (
+            <p className="destination">Самовывоз · Подольск, склад «Южный»</p>
+          )}
           <label>
             Комментарий к заявке
             <textarea
               maxLength={1000}
               rows={3}
-              placeholder="Укажите желаемые сроки, допустимые аналоги или другие пожелания"
+              placeholder="Допустимые аналоги или другие пожелания"
               value={comment}
               onChange={(e) => update({ comment: e.target.value })}
             />

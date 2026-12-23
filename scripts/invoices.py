@@ -1,4 +1,4 @@
-"""Regenerate the four static invoices with ReportLab and Arial on Windows."""
+"""Regenerate the static invoices with ReportLab and Arial on Windows."""
 import json
 from pathlib import Path
 from reportlab.pdfgen.canvas import Canvas
@@ -57,4 +57,3 @@ for order in read('history'):
     text(548,y+14,'Итого   '+price(total)+' ₽',16,'Bold',purple,True)
     text(36,y+54,'В счёт включены только подобранные позиции.')
     c.save()
-

@@ -17,7 +17,8 @@ import './style.css'
 import { getOrder, getOrders, getProfile, type Listing, type Order } from './api'
 import { Summary, stages, money } from './Summary'
 import { Positions } from './Positions'
-import { NewOrder } from './NewOrder'
+import { Activity } from './Activity'
+import { NewOrder, repeatOrder } from './NewOrder'
 
 const start = import.meta.env.VITE_API_URL
   ? null
@@ -46,20 +47,70 @@ function Profile({ payer: p }: { payer: Order['payer'] }) {
   )
 }
 function List({ orders, compact = false }: { orders: Listing[]; compact?: boolean }) {
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const term = query.trim().toLowerCase().replace(/^№\s*/, '')
+  const visible = compact
+    ? orders.slice(0, 3)
+    : orders.filter(
+        (o) =>
+          (!status || o.stage === status) &&
+          [o.number, ...o.names].some((v) => v.toLowerCase().includes(term)),
+      )
   return (
     <section className="panel list">
       <h2>{compact ? 'Последние заявки' : 'Мои заявки'}</h2>
-      {(compact ? orders.slice(0, 3) : orders).map((o) => (
+      {!compact && (
+        <div className="listFilters">
+          <input
+            type="search"
+            aria-label="Поиск заявок"
+            placeholder="Номер или товар"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select
+            aria-label="Статус заявки"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">Все статусы</option>
+            {stages.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {!visible.length && orders.length > 0 && (
+        <p>
+          Заявки не найдены.{' '}
+          <button
+            onClick={() => {
+              setStatus('')
+              setQuery('')
+            }}
+          >
+            Сбросить фильтры
+          </button>
+        </p>
+      )}
+      {visible.map((o) => (
         <a href={'#/orders/' + o.number} className="record" key={o.number}>
           <div className="meta">
             <b>№ {o.number}</b>
             <span>{date(o.createdAt)}</span>
           </div>
-          <small className={o.stage === 'delivered' ? 'paid' : 'badge'}>
+          <small
+            className={
+              o.stage === 'delivered' ? 'paid' : o.stage === 'approval' ? 'waiting' : 'badge'
+            }
+          >
             {stages.find((s) => s.key === o.stage)?.label}
           </small>
           <p>
-            {o.firstItem}
+            {o.names.find((n) => n.toLowerCase().includes(term)) ?? o.firstItem}
             {o.totalCount > 1 ? ' и ещё ' + (o.totalCount - 1) : ''}
           </p>
           {!compact && <b>{o.totalKopecks === null ? 'Цена уточняется' : money(o.totalKopecks)}</b>}
@@ -76,7 +127,7 @@ function List({ orders, compact = false }: { orders: Listing[]; compact?: boolea
     </section>
   )
 }
-function Detail({ order: o }: { order: Order }) {
+function Detail({ order: o, update }: { order: Order; update: (o: Order) => void }) {
   return (
     <>
       <a className="back" href="#/account">
@@ -85,10 +136,27 @@ function Detail({ order: o }: { order: Order }) {
       </a>
       <div className="heading">
         <h1>Заявка № {o.number}</h1>
-        <p>{date(o.createdAt)}</p>
+        <div className="flex items-center flex-wrap gap-3">
+          <p>{date(o.createdAt)}</p>
+          <button className="add repeat" onClick={() => repeatOrder(o)}>
+            Повторить заявку
+          </button>
+        </div>
       </div>
       <Summary order={o} />
+      <Activity order={o} update={update} />
       <section className="shipment">
+        {!o.shipment && (
+          <span>
+            {o.delivery.method === 'pickup' ? 'Самовывоз' : 'Адрес доставки'}
+            <b>{o.delivery.address}</b>
+          </span>
+        )}
+        {o.delivery.date && (
+          <span>
+            Желаемая дата<b>{date(o.delivery.date + 'T12:00:00')}</b>
+          </span>
+        )}
         {o.shipment && (
           <>
             <b className="flex items-center gap-2">
@@ -126,6 +194,7 @@ type Page = { order: Order } | { payer: Order['payer']; orders: Listing[] }
 function PageBody({ route }: { route: string }) {
   const [page, setPage] = useState<Page>()
   const [error, setError] = useState(false)
+  const [notification, notify] = useState('')
   const [attempt, retry] = useState(0)
   const id = route.match(/^#\/orders\/(.+)$/)?.[1]
 
@@ -133,6 +202,7 @@ function PageBody({ route }: { route: string }) {
     const controller = new AbortController()
     const { signal } = controller
     let timer: number | undefined
+    let previous = new Map<string, string>()
     async function load() {
       await start
       if (signal.aborted) return
@@ -144,6 +214,17 @@ function PageBody({ route }: { route: string }) {
       }
 
       if (signal.aborted) return
+      const rows = 'order' in result ? [result.order] : result.orders
+      const changed = rows.filter(
+        (o) => previous.has(o.number) && previous.get(o.number) !== o.stage,
+      )
+      if (changed.length)
+        notify(
+          changed
+            .map((o) => '№ ' + o.number + ' · ' + stages.find((s) => s.key === o.stage)?.label)
+            .join(', '),
+        )
+      previous = new Map(rows.map((o) => [o.number, o.stage]))
       setPage(result)
       setError(false)
       const waiting =
@@ -164,15 +245,21 @@ function PageBody({ route }: { route: string }) {
     }
   }, [id, attempt])
   const account = route === '#/account'
-  const feedback = error ? (
-    <section role="alert" className="feedback">
-      <h2>Не удалось загрузить данные</h2>
-      <button className="primary" onClick={() => retry(attempt + 1)}>
-        <RefreshCw size={18} />
-        Повторить
-      </button>
-    </section>
-  ) : null
+  const feedback =
+    !error && notification ? (
+      <div role="status" className="notice">
+        Статус обновлён · {notification}
+        <button onClick={() => notify('')}>Закрыть</button>
+      </div>
+    ) : error ? (
+      <section role="alert" className="feedback">
+        <h2>Не удалось загрузить данные</h2>
+        <button className="primary" onClick={() => retry(attempt + 1)}>
+          <RefreshCw size={18} />
+          Повторить
+        </button>
+      </section>
+    ) : null
   if (!page)
     return (
       feedback ?? (
@@ -186,7 +273,7 @@ function PageBody({ route }: { route: string }) {
     return (
       <>
         {feedback}
-        <Detail order={page.order} />
+        <Detail order={page.order} update={(order) => setPage({ order })} />
       </>
     )
   return (
@@ -210,7 +297,7 @@ function PageBody({ route }: { route: string }) {
         <>
           <h1 className="heading">Создание заявки</h1>
           <div className="workspace">
-            <NewOrder />
+            <NewOrder address={page.payer.address} />
             <aside>
               <List orders={page.orders} compact />
               <a className="company" href="#/account">

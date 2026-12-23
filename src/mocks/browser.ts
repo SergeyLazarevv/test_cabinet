@@ -1,7 +1,15 @@
 import { setupWorker } from 'msw/browser'
 import { http, delay, HttpResponse } from 'msw'
-import { apiBase, type Draft } from '../api'
-import { submittedOrder, historyOrders, payer, validDraft, type Submission } from './model'
+import { apiBase, today, type Action, type Draft } from '../api'
+import { suggestions } from './catalog'
+import {
+  applyAction,
+  submittedOrder,
+  historyOrders,
+  payer,
+  validDraft,
+  type Submission,
+} from './model'
 
 const prefix = 'hector:order:'
 const history = historyOrders(import.meta.env.BASE_URL)
@@ -12,9 +20,38 @@ function saved() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((d) => submittedOrder(d))
 }
-const orders = () => [...saved(), ...history]
+const actionKey = (id: string) => 'hector:actions:' + id
+function actions(id: string): { action: Action; at: string }[] {
+  return JSON.parse(localStorage.getItem(actionKey(id)) ?? '[]')
+}
+const orders = () =>
+  [...saved(), ...history].map((o) =>
+    actions(o.number).reduce(
+      (current, event) => applyAction(current, event.action, event.at) ?? current,
+      o,
+    ),
+  )
 
 const worker = setupWorker(
+  http.get(apiBase + '/products', async ({ request }) => {
+    await delay(100)
+    return HttpResponse.json(
+      suggestions(new URL(request.url).searchParams.get('q') ?? '', [...saved(), ...history]),
+    )
+  }),
+  http.post(apiBase + '/orders/:id/actions', async ({ request, params }) => {
+    const action = (await request.json()) as Action
+    const order = orders().find((o) => o.number === params.id)
+    if (!order) return new HttpResponse(null, { status: 404 })
+    const at = new Date().toISOString()
+    const updated = applyAction(order, action, at)
+    if (!updated) return new HttpResponse(null, { status: 409 })
+    localStorage.setItem(
+      actionKey(order.number),
+      JSON.stringify([...actions(order.number), { action, at }]),
+    )
+    return HttpResponse.json(updated)
+  }),
   http.get(apiBase + '/me', async () => {
     await delay(120)
     return HttpResponse.json(payer)
@@ -29,6 +66,7 @@ const worker = setupWorker(
         totalCount,
         totalKopecks,
         firstItem: items[0].clientName,
+        names: items.map((i) => i.clientName),
       })),
     )
   }),
@@ -39,7 +77,8 @@ const worker = setupWorker(
   }),
   http.post(apiBase + '/orders', async ({ request }) => {
     const draft = (await request.json()) as Draft
-    if (!validDraft(draft)) return new HttpResponse(null, { status: 422 })
+    if (!validDraft(draft) || (draft.delivery.date && draft.delivery.date < today()))
+      return new HttpResponse(null, { status: 422 })
     await delay(350)
     const number = String(854000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000000))
     const key = prefix + number

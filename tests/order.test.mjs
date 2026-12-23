@@ -1,7 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import source from '../src/mocks/order.json' with { type: 'json' }
-import { submittedOrder, validDraft, historyOrders, matchAfter } from '../src/mocks/model.ts'
+import { catalog, suggestions } from '../src/mocks/catalog.ts'
+import {
+  applyAction,
+  submittedOrder,
+  validDraft,
+  historyOrders,
+  matchAfter,
+} from '../src/mocks/model.ts'
 import { readFileSync } from 'node:fs'
 
 const history = historyOrders('/test_cabinet/')
@@ -27,7 +34,7 @@ test('Every historical order has its own invoice and consistent totals', () => {
         .toString(),
       '%PDF-',
     )
-    assert.equal(Boolean(o.shipment), o.stage !== 'matching')
+    assert.equal(Boolean(o.shipment), ['shipping', 'transit', 'delivered'].includes(o.stage))
   }
 })
 const submission = {
@@ -35,6 +42,7 @@ const submission = {
   createdAt: new Date(0).toISOString(),
   items: [{ clientName: 'Кабель', quantity: 1.5, unit: 'м' }],
   comment: 'Белый',
+  delivery: { method: 'delivery', address: 'Москва', date: '2027-01-02' },
 }
 test('Submission is accepted then enters matching without invented prices', () => {
   const order = submittedOrder(submission, 0)
@@ -53,4 +61,37 @@ test('Reject empty drafts, whitespace and negative quantities', () => {
   ]) {
     assert.ok(!validDraft({ ...submission, items }))
   }
+})
+test('Catalog suggestions use previous lines, equivalent diameters, SKU and unit', () => {
+  assert.equal(catalog.length, 83)
+  assert.equal(suggestions('труба DN110', history)[0].sku, 'GK-001')
+  assert.equal(suggestions('GK-002', history)[0].recent, true)
+  assert.equal(suggestions('кабель', history)[0].unit, 'м')
+  assert.equal(suggestions('неизвестный материал', history).length, 0)
+})
+test('Approval and revision are independent from payment and leave the seed unchanged', () => {
+  const o = history.find((o) => o.stage === 'approval')
+  const at = new Date().toISOString()
+  const accepted = applyAction(o, { kind: 'approve' }, at)
+  assert.equal(accepted.stage, 'shipping')
+  assert.equal(accepted.paymentStatus, 'unpaid')
+  assert.equal(applyAction(accepted, { kind: 'approve' }, at), null)
+  const revised = applyAction(o, { kind: 'revise', text: 'Заменить муфту' }, at)
+  assert.equal(revised.stage, 'matching')
+  assert.equal(revised.invoice, null)
+  assert.equal(revised.events.at(-1).at, at)
+  assert.equal(revised.messages[0].text, 'Заменить муфту')
+  assert.equal(o.stage, 'approval')
+  assert.equal(o.messages.length, 0)
+})
+test('Validate delivery fields and keep earlier local submissions readable', () => {
+  assert.equal(
+    validDraft({ ...submission, delivery: { ...submission.delivery, date: '2027-02-31' } }),
+    false,
+  )
+  assert.ok(!validDraft({ ...submission, delivery: { ...submission.delivery, address: ' ' } }))
+  const old = submittedOrder({ ...submission, delivery: undefined }, matchAfter)
+  assert.equal(old.events.length, 2)
+  assert.equal(old.delivery.address, source.payer.address)
+  assert.equal(submittedOrder(submission, 0).delivery.date, '2027-01-02')
 })
