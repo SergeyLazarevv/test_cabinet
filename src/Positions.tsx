@@ -198,13 +198,6 @@ export function Positions({ order, update }: { order: Order; update: (o: Order) 
                                   <dd>{s.tracking ?? 'Появится после передачи перевозчику'}</dd>
                                 </div>
                               </dl>
-                              <p>
-                                В этой отправке {s.itemIds.length} поз. ·{' '}
-                                {s.itemIds
-                                  .map((id) => items.find((i) => i.id === id)?.clientName)
-                                  .filter(Boolean)
-                                  .join(', ')}
-                              </p>
                             </div>
                           )
                         )
