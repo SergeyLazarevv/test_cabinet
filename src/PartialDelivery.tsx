@@ -17,20 +17,27 @@ export function PartialDelivery({ order, update }: { order: Order; update: (o: O
   return (
     <section className="activity partial">
       <h2>Поставки по заявке</h2>
-      <p>
-        Позиции обрабатываются отдельно. Часть товаров уже передана в доставку, остальные ожидают
-        поставщика.
-      </p>
+
       {order.shipments.map((s) => (
         <article className="bubble" key={s.id}>
           <b>
-            {s.status === 'transit' ? 'В пути' : 'Подготовка к отгрузке'} · {s.supplier}
+            {s.status === 'transit'
+              ? 'В пути'
+              : s.status === 'delivered'
+                ? 'Доставлено'
+                : 'Подготовка к отгрузке'}{' '}
+            · {s.supplier}
           </b>
           <p>
             Отправитель {s.sender} · {s.origin} → {s.destination}
           </p>
           <p>
-            Ожидается {s.eta} · Номер отправки {s.tracking}
+            {s.status === 'delivered' ? 'Доставлено' : 'Ожидаемая доставка'} {s.eta} ·{' '}
+            {s.status === 'shipping' ? 'Плановая отгрузка' : 'Отгружено'} {s.dispatch}
+          </p>
+          <p>
+            Перевозчик {s.carrier}
+            {s.tracking && <> · Номер отслеживания {s.tracking}</>}
           </p>
           <p>
             {s.itemIds
@@ -40,7 +47,7 @@ export function PartialDelivery({ order, update }: { order: Order; update: (o: O
           </p>
         </article>
       ))}
-      <h3>Ожидают поставщика</h3>
+      {order.items.some((i) => i.status === 'awaiting') && <h3>Ожидают поставщика</h3>}
       {order.items
         .filter((i) => i.status === 'awaiting')
         .map((i) => (

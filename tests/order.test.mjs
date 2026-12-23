@@ -15,7 +15,7 @@ const history = historyOrders('/test_cabinet/')
 test('Reference order preserves original amounts and missing price', () => {
   const order = history.find((o) => o.number === source.number)
   for (const [index, item] of order.items.entries()) {
-    const { status, shipmentId, buyerDecision, shippingEta, ...original } = item
+    const { status, shipmentId, buyerDecision, shippingEta, supplierCompany, ...original } = item
     const { status: originalStatus, shippingEta: originalEta, ...expected } = source.items[index]
     assert.deepEqual(original, expected)
   }
@@ -24,7 +24,7 @@ test('Reference order preserves original amounts and missing price', () => {
   assert.equal(order.totalCount, 10)
   assert.equal(order.paymentStatus, 'unpaid')
   assert.equal(order.items.at(-1).unitPriceKopecks, null)
-  assert.equal(order.shipment, null)
+  assert.equal(order.shipments.length, 2)
 })
 test('Partial decisions preserve other shipments and the invoice', () => {
   const order = history.find((o) => o.number === '853933')
@@ -56,7 +56,12 @@ test('Every historical order has its own invoice and consistent totals', () => {
         .toString(),
       '%PDF-',
     )
-    assert.equal(Boolean(o.shipment), ['shipping', 'transit', 'delivered'].includes(o.stage))
+    for (const s of o.shipments)
+      for (const id of s.itemIds) {
+        const item = o.items.find((i) => i.id === id)
+        assert.equal(item.status, s.status)
+        assert.equal(item.supplierCompany, s.supplier)
+      }
   }
 })
 const submission = {
@@ -97,7 +102,7 @@ test('Approval and revision are independent from payment and leave the seed unch
   const o = history.find((o) => o.stage === 'approval')
   const at = new Date().toISOString()
   const accepted = applyAction(o, { kind: 'approve' }, at)
-  assert.equal(accepted.stage, 'shipping')
+  assert.equal(accepted.stage, 'payment')
   assert.equal(accepted.paymentStatus, 'unpaid')
   assert.equal(applyAction(accepted, { kind: 'approve' }, at), null)
   const revised = applyAction(o, { kind: 'revise', text: 'Заменить муфту' }, at)

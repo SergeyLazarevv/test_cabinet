@@ -10,7 +10,6 @@ import {
   UserRound,
   Plus,
   RefreshCw,
-  Truck,
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
@@ -145,42 +144,21 @@ function Detail({ order: o, update }: { order: Order; update: (o: Order) => void
         </div>
       </div>
       <Summary order={o} />
-      {o.shipments.length > 0 && <PartialDelivery order={o} update={update} />}
+      {(o.shipments.length > 0 || o.stage === 'partial') && (
+        <PartialDelivery order={o} update={update} />
+      )}
       <Activity order={o} update={update} />
       <section className="shipment">
-        {!o.shipment && (
+        {
           <span>
             {o.delivery.method === 'pickup' ? 'Самовывоз' : 'Адрес доставки'}
             <b>{o.delivery.address}</b>
           </span>
-        )}
+        }
         {o.delivery.date && (
           <span>
             Желаемая дата<b>{date(o.delivery.date + 'T12:00:00')}</b>
           </span>
-        )}
-        {o.shipment && (
-          <>
-            <b className="flex items-center gap-2">
-              <Truck size={20} />
-              Доставка
-            </b>
-            <span>
-              Отправитель<b>{o.shipment.sender}</b>
-            </span>
-            <span>
-              Откуда<b>{o.shipment.origin}</b>
-            </span>
-            <span>
-              Куда<b>{o.shipment.destination}</b>
-            </span>
-            {o.shipment.deliveryDate && (
-              <span>
-                {o.shipment.delivered ? 'Доставлено' : 'Ожидаемая доставка'}
-                <b>{o.shipment.deliveryDate}</b>
-              </span>
-            )}
-          </>
         )}
         <details>
           <summary>Реквизиты покупателя · {o.payer.name}</summary>
@@ -193,7 +171,7 @@ function Detail({ order: o, update }: { order: Order; update: (o: Order) => void
           </p>
         )}
       </section>
-      <Positions items={o.items} />
+      <Positions items={o.items} shipments={o.shipments} />
     </>
   )
 }

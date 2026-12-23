@@ -3,6 +3,12 @@ import type { Order } from './api'
 
 export const stages = [
   {
+    key: 'partial',
+    label: 'Частичная поставка',
+    title: 'Частичная поставка',
+    text: 'Позиции заявки находятся на разных этапах.',
+  },
+  {
     key: 'received',
     label: 'Принята',
     title: 'Заявка принята',
@@ -19,6 +25,12 @@ export const stages = [
     label: 'Согласование',
     title: 'Проверьте предложение',
     text: 'Сверьте товары, цены и сроки. Подтвердите предложение или напишите, что нужно изменить.',
+  },
+  {
+    key: 'payment',
+    label: 'Ожидает оплаты',
+    title: 'Ожидаем оплату',
+    text: 'Предложение согласовано. Отгрузка начнётся после оплаты.',
   },
   {
     key: 'shipping',
@@ -47,8 +59,11 @@ const currency = new Intl.NumberFormat('ru-RU', {
 export const money = (value: number | null) => (value === null ? '—' : currency.format(value / 100))
 
 export function Summary({ order: o }: { order: Order }) {
-  const current = stages.findIndex((s) => s.key === o.stage)
-  const stage = stages[current]
+  const progressStages = stages.filter((s) => s.key !== 'partial' && s.key !== 'payment')
+  const current = progressStages.findIndex(
+    (s) => s.key === (o.stage === 'payment' ? 'approval' : o.stage),
+  )
+  const stage = stages.find((s) => s.key === o.stage)!
   return (
     <div className="overview">
       <section className="progress">
@@ -56,33 +71,39 @@ export function Summary({ order: o }: { order: Order }) {
           <img src={import.meta.env.BASE_URL + 'cargo.svg'} alt="" />
           <div className="eyebrow">
             <i />
-            Этап {current + 1} из {stages.length}
+            {o.stage === 'partial'
+              ? 'Позиции на разных этапах'
+              : `Этап ${current + 1} из ${progressStages.length}`}
           </div>
-          <h2>{o.shipments.length ? 'Частичная поставка' : stage.title}</h2>
+          <h2>{o.stage === 'partial' ? 'Частичная поставка' : stage.title}</h2>
           <p>
-            {o.shipments.length
+            {o.stage === 'partial'
               ? 'Товары поставляются частями. Состав и состояние каждой отправки указаны ниже.'
               : o.stage === 'matching' && !o.processedCount
                 ? 'Ищем предложения поставщиков. Цены и сроки появятся после подбора. От вас пока ничего не требуется.'
                 : stage.text}
           </p>
         </div>
-        <ol aria-label="Обработка заявки">
-          {stages.map(({ key, label }, index) => (
-            <li
-              key={key}
-              aria-current={current === index ? 'step' : undefined}
-              className={index < current ? 'done' : index === current ? 'active' : ''}
-            >
-              <span>{index < current ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
-              {label}
-            </li>
-          ))}
-        </ol>
+        {o.stage !== 'partial' && (
+          <ol aria-label="Обработка заявки">
+            {progressStages.map(({ key, label }, index) => (
+              <li
+                key={key}
+                aria-current={current === index ? 'step' : undefined}
+                className={index < current ? 'done' : index === current ? 'active' : ''}
+              >
+                <span>{index < current ? <Check size={16} strokeWidth={3} /> : index + 1}</span>
+                {label}
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
       <section className="bill">
         <div className="flex justify-between items-center gap-2">
-          <b>{o.stage === 'matching' ? 'Предварительный итог' : 'Итого'}</b>
+          <b>
+            {o.stage === 'matching' || o.stage === 'partial' ? 'Предварительный итог' : 'Итого'}
+          </b>
           {o.paymentStatus !== 'none' && (
             <small className={o.paymentStatus === 'paid' ? 'paid' : 'waiting'}>
               {o.paymentStatus === 'paid' ? (

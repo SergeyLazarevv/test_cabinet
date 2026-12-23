@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CornerDownRight, Search, Clock3, X } from 'lucide-react'
-import type { Item } from './api'
+import type { Item, Shipment } from './api'
 import { money } from './Summary'
 
 const filters = {
@@ -11,13 +11,13 @@ const filters = {
 } as const
 type Filter = keyof typeof filters
 
-export function Positions({ items }: { items: Item[] }) {
+export function Positions({ items, shipments }: { items: Item[]; shipments: Shipment[] }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const byStatus = (key: Filter) =>
     items.filter((i) => key === 'all' || (key === 'matched' ? !!i.supplierName : i.status === key))
   const rows = byStatus(filter).filter((i) =>
-    [i.clientName, i.supplierName, i.supplierSku]
+    [i.clientName, i.supplierName, i.supplierSku, i.supplierCompany]
       .join(' ')
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -61,7 +61,7 @@ export function Positions({ items }: { items: Item[] }) {
             <th>Количество</th>
             <th>Цена за ед.</th>
             <th>Сумма</th>
-            <th>Отгрузка</th>
+            <th>Статус и сроки</th>
           </tr>
         </thead>
         <tbody>
@@ -81,16 +81,8 @@ export function Positions({ items }: { items: Item[] }) {
                     {item.status === 'pending' ? 'Ожидает подбора' : 'Нет предложения'}
                   </small>
                 )}
-                {item.shipmentId && (
-                  <small className="badge">
-                    {item.status === 'transit' ? 'В пути' : 'Подготовка к отгрузке'}
-                  </small>
-                )}
-                {item.status === 'awaiting' && (
-                  <small className="waiting">Ожидает поставщика</small>
-                )}
-                {item.status === 'proposed' && (
-                  <small className="waiting">Требует согласования</small>
+                {item.supplierCompany && (
+                  <small className="waiting">Поставщик · {item.supplierCompany}</small>
                 )}
               </td>
               <td data-label="Количество">
@@ -100,7 +92,35 @@ export function Positions({ items }: { items: Item[] }) {
               <td data-label="Сумма">
                 <b>{money(item.lineTotalKopecks)}</b>
               </td>
-              <td data-label="Отгрузка">{item.shippingEta?.replace('-', '–') ?? '—'}</td>
+              <td data-label="Статус">
+                <div>
+                  <b>
+                    {
+                      {
+                        matched: 'Подобран',
+                        pending: 'В подборе',
+                        proposed: 'На согласовании',
+                        approved: 'Согласован',
+                        awaiting: 'Ожидаем поставщика',
+                        unavailable: 'Нет предложения',
+                        shipping: 'Готовится к отгрузке',
+                        transit: 'В пути',
+                        delivered: 'Доставлен',
+                      }[item.status]
+                    }
+                  </b>
+                  {item.shipmentId && shipments.find((s) => s.id === item.shipmentId)
+                    ? (() => {
+                        const s = shipments.find((s) => s.id === item.shipmentId)!
+                        return (
+                          <small>
+                            {s.status === 'delivered' ? 'Доставлено' : 'Доставка ожидается'} {s.eta}
+                          </small>
+                        )
+                      })()
+                    : item.shippingEta && <small>{item.shippingEta}</small>}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>

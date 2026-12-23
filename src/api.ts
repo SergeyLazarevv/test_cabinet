@@ -1,6 +1,7 @@
 export interface Item {
   id: number
   clientName: string
+  supplierCompany: string | null
   supplierName: string | null
   supplierSku: string | null
   quantity: number
@@ -28,9 +29,11 @@ export interface Shipment {
   sender: string
   origin: string
   destination: string
-  status: 'awaiting' | 'shipping' | 'transit' | 'delivered'
+  status: 'shipping' | 'transit' | 'delivered'
   itemIds: number[]
-  tracking: string
+  carrier: string
+  dispatch: string
+  tracking: string | null
   eta: string
 }
 export interface Order {
@@ -43,13 +46,6 @@ export interface Order {
   messages: Message[]
   manager: { name: string; email: string }
   shipments: Shipment[]
-  shipment: {
-    sender: string
-    origin: string
-    destination: string
-    deliveryDate?: string
-    delivered?: boolean
-  } | null
   paymentStatus: 'unpaid' | 'paid' | 'none'
   payer: { name: string; inn: string; kpp: string; email: string; address: string }
   invoice: { number: string; filename: string; url: string } | null
@@ -61,7 +57,15 @@ export interface Order {
 
 export const apiBase = import.meta.env.VITE_API_URL || import.meta.env.BASE_URL + 'api'
 
-export type Stage = 'received' | 'matching' | 'approval' | 'shipping' | 'transit' | 'delivered'
+export type Stage =
+  | 'partial'
+  | 'payment'
+  | 'received'
+  | 'matching'
+  | 'approval'
+  | 'shipping'
+  | 'transit'
+  | 'delivered'
 export type OrderEvent = { stage: Stage; at: string; note?: string }
 export type Action =
   | { kind: 'approve' }
