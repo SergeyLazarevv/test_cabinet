@@ -1396,3 +1396,51 @@ td:nth-child(2) {
     min-width: 0;
   }
 }
+/* Connecting lines follow the status markers, with room for their outlines. */
+.progress ol {
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+}
+.progress ol li {
+  flex: 1 0 96px;
+  min-width: 96px;
+}
+.progress ol li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 20px);
+  width: calc(100% - 40px);
+  height: 2px;
+  background: var(--line);
+}
+.progress ol li.done:not(:last-child)::after {
+  background: #7050ed;
+}
+@media (max-width: 850px) {
+  .progress ol {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+    overflow: visible;
+    padding: 18px 22px;
+  }
+  .progress ol li {
+    flex: none;
+    min-width: 0;
+    min-height: 28px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    text-align: left;
+    font-size: 13px;
+    letter-spacing: normal;
+  }
+  .progress ol li:not(:last-child)::after {
+    top: 34px;
+    left: 13px;
+    width: 2px;
+    height: calc(100% - 16px);
+  }
+}
